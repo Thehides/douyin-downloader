@@ -1,0 +1,42 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout pinned upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: halcyra/DYDownloader
+          ref: 8ec1fecc093ebd5eb5df0bd9e380653eed4b5445
+          persist-credentials: false
+          path: upstream
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android platform
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Compile debug APK
+        working-directory: upstream
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Douyin-Android-Test-APK
+          path: upstream/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Archive corresponding upstream source and license
+        run: git -C upstream archive --format=zip --output="$GITHUB_WORKSPACE/upstream-source.zip" HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Corresponding-source-GPL-3.0
+          path: upstream-source.zip
+          if-no-files-found: error
