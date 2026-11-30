@@ -23,12 +23,32 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@v3
-      - name: Install Android platform
+      - name: Use runner's preinstalled Android SDK
+        shell: bash
         run: |
-          command -v sdkmanager
-          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0'
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          "$SDKMANAGER" --version
+          packages=()
+          if [[ ! -f "$SDK_ROOT/platforms/android-36/android.jar" ]]; then
+            packages+=('platforms;android-36')
+          fi
+          if [[ ! -x "$SDK_ROOT/build-tools/36.0.0/aapt2" ]]; then
+            packages+=('build-tools;36.0.0')
+          fi
+          if (( ${#packages[@]} )); then
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses < <(yes)
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "${packages[@]}"
+          else
+            echo "Required Android SDK packages already installed."
+          fi
+          test -f "$SDK_ROOT/platforms/android-36/android.jar"
+          test -x "$SDK_ROOT/build-tools/36.0.0/aapt2"
       - name: Compile debug APK
         working-directory: upstream
         run: bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
